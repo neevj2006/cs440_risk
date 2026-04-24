@@ -1,51 +1,69 @@
 package pas.risk.rewards;
 
-
-// SYSTEM IMPORTS
-import edu.bu.jmat.Pair;
-
 import edu.bu.pas.risk.GameView;
 import edu.bu.pas.risk.action.Action;
 import edu.bu.pas.risk.agent.rewards.RewardFunction;
 import edu.bu.pas.risk.agent.rewards.RewardType;
+import edu.bu.pas.risk.TerritoryOwnerView;
 
+public class MyActionRewardFunction extends RewardFunction<Action> {
 
-// JAVA PROJECT IMPORTS
+    private final int myAgentId;
 
-
-/**
- * <p>Represents a function which punishes/pleasures your model according to how well the {@link Action}s its been
- * choosing have been. Your reward function could calculate R(s), R(s,a), or (R,s,a'): whichever is easiest for you to
- * think about (for instance does it make more sense to you to evaluate behavior when you see a state, the action you
- * took in that state, and how that action resolved? If so you want to pick R(s,a,s')).
- *
- * <p>By default this is configured to calculate R(s). If you want to change this you need to change the
- * {@link RewardType} enum in the constructor *and* you need to implement the corresponding method. Refer to
- * {@link RewardFunction} and {@link RewardType} for more details.
- */
-public class MyActionRewardFunction
-    extends RewardFunction<Action>
-{
-
-    public MyActionRewardFunction(final int agentId)
-    {
-        super(RewardType.STATE, agentId); // change this enum if you don't want to do R(s)
+    public MyActionRewardFunction(final int agentId) {
+        super(RewardType.FULL_TRANSITION, agentId);
+        this.myAgentId = agentId;
     }
 
-    public double getLowerBound() { return 0.0; }
-    public double getUpperBound() { return 100.0; }
+    public double getLowerBound() {
+        return -100.0;
+    }
 
-    /** {@inheritDoc} */
-    public double getStateReward(final GameView state) { return 10.0; } // this sucks you'll need to change this
+    public double getUpperBound() {
+        return 100.0;
+    }
 
-    /** {@inheritDoc} */
-    public double getHalfTransitionReward(final GameView state,
-                                          final Action action) { return Double.NEGATIVE_INFINITY; }
+    @Override
+    public double getStateReward(final GameView state) {
+        return 0.0;
+    }
 
-    /** {@inheritDoc} */
+    @Override
+    public double getHalfTransitionReward(final GameView state, final Action action) {
+        return 0.0;
+    }
+
+    @Override
     public double getFullTransitionReward(final GameView state,
-                                          final Action action,
-                                          final GameView nextState) { return Double.NEGATIVE_INFINITY; }
+            final Action action,
+            final GameView nextState) {
 
+        int myTerritoriesBefore = 0, myArmiesBefore = 0, enemyArmiesBefore = 0;
+        int myTerritoriesAfter = 0, myArmiesAfter = 0, enemyArmiesAfter = 0;
+
+        for (TerritoryOwnerView tov : state.getTerritoryOwners()) {
+            if (tov.getOwner() == this.myAgentId) {
+                myTerritoriesBefore++;
+                myArmiesBefore += tov.getArmies();
+            } else {
+                enemyArmiesBefore += tov.getArmies();
+            }
+        }
+
+        for (TerritoryOwnerView tov : nextState.getTerritoryOwners()) {
+            if (tov.getOwner() == this.myAgentId) {
+                myTerritoriesAfter++;
+                myArmiesAfter += tov.getArmies();
+            } else {
+                enemyArmiesAfter += tov.getArmies();
+            }
+        }
+
+        double reward = 0.0;
+        reward += (myTerritoriesAfter - myTerritoriesBefore) * 50.0;
+        reward += (enemyArmiesBefore - enemyArmiesAfter) * 2.0;
+        reward -= (myArmiesBefore - myArmiesAfter) * 1.0;
+
+        return Math.max(getLowerBound(), Math.min(getUpperBound(), reward));
+    }
 }
-

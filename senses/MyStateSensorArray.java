@@ -1,33 +1,39 @@
 package pas.risk.senses;
 
-
-// SYSTEM IMPORTS
 import edu.bu.jmat.Matrix;
-
 import edu.bu.pas.risk.GameView;
 import edu.bu.pas.risk.agent.senses.StateSensorArray;
+import edu.bu.pas.risk.TerritoryOwnerView;
 
+public class MyStateSensorArray extends StateSensorArray {
 
-// JAVA PROJECT IMPORTS
+    public static final int NUM_FEATURES = 84;
+    private final int myAgentId;
 
-
-/**
- * A suite of sensors to convert a {@link GameView} into a feature vector (must be a row-vector)
- */ 
-public class MyStateSensorArray
-    extends StateSensorArray
-{
-    public static final int NUM_FEATURES = 15;
-
-    public MyStateSensorArray(final int agentId)
-    {
+    public MyStateSensorArray(final int agentId) {
         super(agentId);
+        this.myAgentId = agentId;
     }
 
-    public Matrix getSensorValues(final GameView state)
-    {
-        return Matrix.randn(1, NUM_FEATURES); // row vector
-    }
+    @Override
+    public Matrix getSensorValues(final GameView state) {
+        Matrix features = Matrix.zeros(1, NUM_FEATURES);
 
+        int i = 0;
+        // Iterate directly over the owners registry, which gives us everything we need
+        for (TerritoryOwnerView tov : state.getTerritoryOwners()) {
+            if (i >= 42)
+                break; // Safety bound
+
+            double ownership = (tov.getOwner() == this.myAgentId) ? 1.0 : -1.0;
+            double armies = tov.getArmies() / 10.0;
+
+            features.set(0, i * 2, ownership);
+            features.set(0, i * 2 + 1, armies);
+
+            i++;
+        }
+
+        return features;
+    }
 }
-
